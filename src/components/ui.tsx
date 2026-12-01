@@ -1,111 +1,124 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import { BOSS_ART, Icon, Pixel } from './Pixel'
-import type { BossState } from '../game/bosses'
-import type { LevelInfo } from '../game/xp'
-import { levelTitle } from '../game/xp'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Lift } from '../program/exercises'
 
-export function Bar({ value, max, color, segs, style }: { value: number; max: number; color?: string; segs?: number; style?: CSSProperties }) {
-  const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0
+export const LIFT_NAME: Record<Lift, string> = { pull: 'Pull-ups', dip: 'Dips', push: 'Push-ups' }
+
+const PATHS: Record<string, ReactNode> = {
+  pause: (
+    <>
+      <path d="M8 5v14" />
+      <path d="M16 5v14" />
+    </>
+  ),
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  plus: (
+    <>
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
+    </>
+  ),
+  minus: <path d="M5 12h14" />,
+  down: <path d="M6 9l6 6 6-6" />,
+  up: <path d="M6 15l6-6 6 6" />,
+  play: <path d="M7 5l12 7-12 7z" fill="currentColor" stroke="none" />,
+  timer: (
+    <>
+      <circle cx="12" cy="13" r="7.5" />
+      <path d="M12 13V9" />
+      <path d="M9.5 3h5" />
+    </>
+  ),
+  swap: (
+    <>
+      <path d="M7 7h12l-3-3" />
+      <path d="M17 17H5l3 3" />
+    </>
+  ),
+  close: (
+    <>
+      <path d="M6 6l12 12" />
+      <path d="M18 6L6 18" />
+    </>
+  ),
+}
+
+export function Icon({ name, size = 20, stroke = 2.25 }: { name: keyof typeof PATHS | string; size?: number; stroke?: number }) {
   return (
-    <div className={`bar${segs ? ' segs' : ''}`} style={{ ...(segs ? ({ '--seg': `${100 / segs}%` } as CSSProperties) : {}), ...style }}>
-      <i style={{ width: `${pct}%`, ['--c' as string]: color }} />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="square" strokeLinejoin="miter" aria-hidden>
+      {PATHS[name]}
+    </svg>
+  )
+}
+
+/** One tick per goal rep, filled to the best clean set. `gain` ticks show a new record. */
+export function Ruler({ best, goal, from, height }: { best: number; goal: number; from?: number; height?: number }) {
+  const done = best >= goal
+  return (
+    <div className={`ruler${done ? ' done' : ''}`} style={{ gridTemplateColumns: `repeat(${goal}, 1fr)`, height }} role="img" aria-label={`${best} of ${goal} reps`}>
+      {Array.from({ length: goal }, (_, i) => {
+        const on = i < best
+        const gain = from !== undefined && on && i >= from
+        return <i key={i} className={gain ? 'gain' : on ? 'on' : ''} />
+      })}
     </div>
   )
 }
 
-export function BossSprite({ lift, size = 64, hit, defeated, style }: { lift: Lift; size?: number; hit?: boolean; defeated?: boolean; style?: CSSProperties }) {
+/** Results-page line for one goal lift: name, best/goal in big numerals, rep ruler. */
+export function Scoreline({ lift, best, goal, note, from, size = 'xl' }: { lift: Lift; best: number; goal: number; note?: ReactNode; from?: number; size?: 'xl' | 'lg' }) {
   return (
-    <div className={hit ? 'shake flash' : defeated ? '' : 'bob'} style={{ color: `var(--${lift})`, filter: defeated ? 'grayscale(1) brightness(0.5)' : `drop-shadow(0 0 6px var(--${lift}))`, ...style }}>
-      <Pixel art={BOSS_ART[lift]} size={size} style={defeated ? { transform: 'rotate(90deg) translateX(8px)' } : undefined} />
-    </div>
-  )
-}
-
-/** Boss with name + segmented HP bar. hp = reps still missing to the goal. */
-export function BossCard({ s, compact, hit }: { s: BossState; compact?: boolean; hit?: number }) {
-  const { boss } = s
-  const c = `var(--${boss.lift})`
-  return (
-    <div className="frame pad" style={{ ['--c' as string]: s.defeated ? 'var(--gold)' : 'var(--line)', position: 'relative' }}>
-      <div className="row" style={{ gap: 14 }}>
-        <BossSprite lift={boss.lift} size={compact ? 44 : 60} hit={!!hit} defeated={s.defeated} />
-        <div className="grow col" style={{ gap: 6 }}>
-          <div className="row between">
-            <span className="d-sm" style={{ color: c }}>{boss.name}</span>
-            {s.defeated ? <span className="tag" style={{ ['--c' as string]: 'var(--gold)', ['--t' as string]: 'var(--bg)' }}>SLAIN</span> : null}
-          </div>
-          <Bar value={s.hp} max={s.maxHp} color={s.hp / s.maxHp > 0.5 ? 'var(--red)' : s.hp / s.maxHp > 0.2 ? 'var(--gold)' : 'var(--push)'} segs={Math.min(s.maxHp, 25)} />
-          <div className="row between">
-            <span className="dim">HP {s.hp}/{s.maxHp}</span>
-            <span>
-              <span className="num" style={{ fontSize: 12, color: c }}>{s.best}</span>
-              <span className="dim"> / {s.goal} {boss.verb.toLowerCase()}</span>
-            </span>
-          </div>
+    <div style={{ padding: '12px 0 14px', borderTop: '1px solid var(--ink)' }}>
+      <div className="row between base" style={{ alignItems: 'flex-end' }}>
+        <div>
+          <h3 className="display" style={{ fontSize: '1.9rem', lineHeight: 1 }}>{LIFT_NAME[lift]}</h3>
+          {note ? <div className="small muted" style={{ marginTop: 4 }}>{note}</div> : null}
+        </div>
+        <div className="row base" style={{ gap: 4 }}>
+          <span className={`num ${size === 'xl' ? 'd-xxl' : 'd-xl'}`} style={{ color: best >= goal ? 'var(--accent)' : 'var(--ink)' }}>{best}</span>
+          <span className="num d-md muted">/{goal}</span>
         </div>
       </div>
-      {hit ? <span className="dmg" style={{ right: 20, top: 6 }}>-{hit} HP</span> : null}
-    </div>
-  )
-}
-
-export function Hud({ lvl, streak, thisWeek }: { lvl: LevelInfo; streak: number; thisWeek: number }) {
-  return (
-    <div className="frame inset pad" style={{ padding: '12px 14px' }}>
-      <div className="row between" style={{ marginBottom: 8 }}>
-        <div className="row" style={{ gap: 8 }}>
-          <span className="d-md gold glow">LV{lvl.level}</span>
-          <span className="d-xs dim">{levelTitle(lvl.level)}</span>
-        </div>
-        <div className="row" style={{ gap: 6 }} title="Weekly streak (3 sessions per week)">
-          <Icon name="flame" size={16} color={streak ? 'var(--red)' : 'var(--mute)'} />
-          <span className="d-sm">{streak}W</span>
-          <span className="row" style={{ gap: 3, marginLeft: 4 }}>
-            {[0, 1, 2].map((i) => (
-              <i key={i} style={{ width: 8, height: 8, background: i < thisWeek ? 'var(--gold)' : 'var(--line)' }} />
-            ))}
-          </span>
-        </div>
-      </div>
-      <Bar value={lvl.into} max={lvl.need} color="var(--gold)" />
-      <div className="row between" style={{ marginTop: 4 }}>
-        <span className="d-xs mute">XP</span>
-        <span className="d-xs dim">{lvl.into} / {lvl.need}</span>
+      <div style={{ marginTop: 10 }}>
+        <Ruler best={best} goal={goal} from={from} />
       </div>
     </div>
   )
 }
 
-export function Modal({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
+export function SectionHead({ title, right }: { title: ReactNode; right?: ReactNode }) {
   return (
-    <div className="overlay" onClick={onClose}>
-      <div className="frame modal pop" onClick={(e) => e.stopPropagation()} style={{ ['--c' as string]: 'var(--gold)' }}>
+    <div className="section-head">
+      <h2>{title}</h2>
+      {right}
+    </div>
+  )
+}
+
+export function Sheet({ children, onClose, label }: { children: ReactNode; onClose: () => void; label: string }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [onClose])
+  return (
+    <div className="scrim" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
         {children}
       </div>
     </div>
   )
 }
 
-export function Confirm({ title, body, yes, no = 'CANCEL', danger, onYes, onNo }: { title: string; body?: ReactNode; yes: string; no?: string; danger?: boolean; onYes: () => void; onNo: () => void }) {
+export function Confirm({ title, body, yes, no = 'Cancel', danger, onYes, onNo }: { title: string; body?: ReactNode; yes: string; no?: string; danger?: boolean; onYes: () => void; onNo: () => void }) {
   return (
-    <Modal onClose={onNo}>
-      <div className="d-md gold" style={{ marginBottom: 12 }}>{title}</div>
-      {body ? <div className="dim" style={{ marginBottom: 18 }}>{body}</div> : null}
-      <div className="col" style={{ gap: 6 }}>
-        <button className={`btn block ${danger ? 'danger' : ''}`} onClick={onYes}>{yes}</button>
-        <button className="btn block ghost" onClick={onNo}>{no}</button>
+    <Sheet onClose={onNo} label={title}>
+      <h2 className="display d-md">{title}</h2>
+      {body ? <p className="ink2" style={{ margin: '10px 0 18px', maxWidth: '60ch' }}>{body}</p> : <div style={{ height: 16 }} />}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <button className="btn line" onClick={onNo}>{no}</button>
+        <button className={`btn ${danger ? 'danger' : ''}`} onClick={onYes}>{yes}</button>
       </div>
-    </Modal>
-  )
-}
-
-export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
-  return (
-    <div className="row between" style={{ margin: '22px 4px 10px' }}>
-      <span className="d-sm dim">{children}</span>
-      {right}
-    </div>
+    </Sheet>
   )
 }
 

@@ -5,7 +5,7 @@ export interface Exercise {
   id: string
   name: string
   kind: Kind
-  /** Which boss this exercise trains. Main lifts deal damage on PRs. */
+  /** Which goal lift this exercise trains. Main lifts set records. */
   lift?: Lift
   /** True for the three goal exercises (bodyweight, strict). */
   main?: boolean

@@ -1,24 +1,9 @@
 import type { Session } from '../db/types'
 import { EXERCISES, LIFTS, type Lift } from '../program/exercises'
-import { sessionXp } from './xp'
-
-export interface Boss {
-  lift: Lift
-  name: string
-  title: string
-  color: string
-  verb: string
-}
-
-export const BOSSES: Record<Lift, Boss> = {
-  pull: { lift: 'pull', name: 'IRON GOLEM', title: 'Keeper of the Bar', color: 'var(--pull)', verb: 'PULL-UPS' },
-  dip: { lift: 'dip', name: 'TWIN-BAR WYRM', title: 'Serpent of the Parallels', color: 'var(--dip)', verb: 'DIPS' },
-  push: { lift: 'push', name: 'GROUND TITAN', title: 'Lord of the Floor', color: 'var(--push)', verb: 'PUSH-UPS' },
-}
 
 const sorted = (s: Session[]) => [...s].sort((a, b) => a.startedAt - b.startedAt)
 
-/** Best clean bodyweight set of each lift within one session. */
+/** Best clean bodyweight set of each goal lift within one session. */
 export function sessionBest(s: Session): Record<Lift, number> {
   const out: Record<Lift, number> = { pull: 0, dip: 0, push: 0 }
   for (const set of s.sets) {
@@ -35,8 +20,8 @@ export interface PrEvent {
 }
 
 /**
- * Walk history and report which sessions set new PRs. The first value ever
- * recorded for a lift is the baseline, not a PR.
+ * Walk history and report which sessions set new records. The first value
+ * ever recorded for a lift is the baseline, not a record.
  */
 export function prTimeline(sessions: Session[]): Map<string, PrEvent[]> {
   const best: Record<Lift, number> = { pull: 0, dip: 0, push: 0 }
@@ -59,22 +44,35 @@ export function prsFor(sessions: Session[], candidate: Session): PrEvent[] {
   return prTimeline([...sessions.filter((s) => s.id !== candidate.id), candidate]).get(candidate.id) ?? []
 }
 
-export function totalXp(sessions: Session[]): number {
-  const prs = prTimeline(sessions)
-  return sessions.reduce((a, s) => a + sessionXp(s, prs.get(s.id)?.length ?? 0), 0)
+/** Monday 00:00 local of the week containing t. */
+export function weekStart(t: number): number {
+  const d = new Date(t)
+  d.setHours(0, 0, 0, 0)
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  return d.getTime()
 }
 
-export interface BossState {
-  boss: Boss
-  goal: number
-  best: number
-  hp: number
-  maxHp: number
-  defeated: boolean
+/**
+ * Weekly streak: consecutive weeks with >= 3 sessions. The current week
+ * counts once it hits 3, and never breaks the streak while in progress.
+ */
+export function weeklyStreak(sessions: Session[], now = Date.now()): { streak: number; thisWeek: number } {
+  const counts = new Map<number, number>()
+  for (const s of sessions) {
+    const w = weekStart(s.startedAt)
+    counts.set(w, (counts.get(w) ?? 0) + 1)
+  }
+  const cur = weekStart(now)
+  const thisWeek = counts.get(cur) ?? 0
+  let streak = thisWeek >= 3 ? 1 : 0
+  const d = new Date(cur)
+  for (;;) {
+    d.setDate(d.getDate() - 7)
+    if ((counts.get(weekStart(d.getTime() + 3 * 86_400_000)) ?? 0) >= 3) streak++
+    else break
+  }
+  return { streak, thisWeek }
 }
 
-/** Boss HP = reps still missing to the goal. Max HP = goal. */
-export function bossState(lift: Lift, best: number, goal: number): BossState {
-  const hp = Math.max(0, goal - best)
-  return { boss: BOSSES[lift], goal, best, hp, maxHp: goal, defeated: hp === 0 && best > 0 }
-}
+export const cleanReps = (s: Session) =>
+  s.sets.filter((x) => x.form === 'clean' && EXERCISES[x.exerciseId]?.kind !== 'timed').reduce((a, x) => a + x.actual, 0)

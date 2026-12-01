@@ -1,128 +1,88 @@
-import { useEffect, useState } from 'react'
-import type { FinishResult } from '../store'
-import { useStore } from '../store'
-import { Bar, BossCard } from '../components/ui'
-import { Icon } from '../components/Pixel'
-import { BADGES } from '../game/badges'
-import { bossState } from '../game/bosses'
-import { levelTitle } from '../game/xp'
-import { personalBest } from '../program/progression'
-import { EXERCISES } from '../program/exercises'
+import { useStore, type FinishResult } from '../store'
+import { LIFT_NAME, Scoreline, SectionHead } from '../components/ui'
+import { cleanReps, weeklyStreak } from '../game/records'
+import { LIFTS } from '../program/exercises'
 import { PLAN } from '../program/plan'
+import { personalBest, trainingMax } from '../program/progression'
 import { clock } from '../lib/format'
-import { sfx } from '../lib/sound'
-import { buzz } from '../lib/device'
+import { when } from './Home'
 
 export function Results({ r, onDone }: { r: FinishResult; onDone: () => void }) {
   const { sessions, settings } = useStore()
-  const [xpShown, setXpShown] = useState(0)
-  const leveled = r.after.level > r.before.level
   const plan = PLAN[r.session.planIndex]
   const sets = r.session.sets
-  const clean = sets.filter((s) => s.form === 'clean')
-  const reps = clean.filter((s) => EXERCISES[s.exerciseId]?.kind !== 'timed').reduce((a, s) => a + s.actual, 0)
+  const clean = sets.filter((s) => s.form === 'clean').length
   const pb = personalBest(sessions)
+  const tm = trainingMax(sessions)
+  const { streak, thisWeek } = weeklyStreak(sessions)
+  const isTest = plan.kind === 'test'
 
-  useEffect(() => {
-    let raf = 0
-    const t0 = performance.now()
-    const step = (t: number) => {
-      const k = Math.min(1, (t - t0) / 1200)
-      setXpShown(Math.round(r.xp * k))
-      if (k < 1) raf = requestAnimationFrame(step)
-      else if (leveled) {
-        sfx.levelUp()
-        buzz([100, 50, 100, 50, 300])
-      }
-    }
-    raf = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(raf)
-  }, [r.xp, leveled])
+  const rows: [string, string][] = [
+    ['Clean reps', String(cleanReps(r.session))],
+    ['Sets rated clean', `${clean} of ${sets.length}`],
+    ['Time', clock((r.session.endedAt - r.session.startedAt) / 1000)],
+    ['This week', `${Math.min(thisWeek, 3)} of 3 sessions${streak ? ` · ${streak}-week streak` : ''}`],
+  ]
 
   return (
-    <div className="screen" style={{ paddingBottom: 40 }}>
-      <div className="center pop" style={{ margin: '20px 0 24px' }}>
-        <div className="d-xs dim" style={{ letterSpacing: '0.3em' }}>{plan.kind === 'test' ? 'BOSS FIGHT' : 'STAGE'} RESULTS</div>
-        <div className="d-xl gold glow" style={{ marginTop: 12 }}>{plan.title}</div>
-      </div>
+    <div className="screen bare">
+      <header className="masthead">
+        <h1>Rep Quest</h1>
+        <span className="small strong">{when(plan)}</span>
+      </header>
 
-      <div className="frame pad stagger" style={{ ['--c' as string]: 'var(--gold)' }}>
-        <div className="row between">
-          <span className="d-sm dim">XP GAINED</span>
-          <span className="num gold glow" style={{ fontSize: 26 }}>+{xpShown}</span>
-        </div>
-        <div className="hr" />
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, textAlign: 'center' }}>
-          <Stat label="CLEAN REPS" value={reps} />
-          <Stat label="CLEAN SETS" value={`${Math.round((clean.length / Math.max(1, sets.length)) * 100)}%`} />
-          <Stat label="TIME" value={clock((r.session.endedAt - r.session.startedAt) / 1000)} />
-        </div>
-      </div>
+      <h2 className="display enter" style={{ fontSize: '4.25rem', lineHeight: 0.9, margin: '28px 0 6px' }}>
+        {plan.title}
+        <br />
+        <span className="muted">done.</span>
+      </h2>
 
-      <div className={`frame pad ${leveled ? 'flash' : ''}`} style={{ marginTop: 16, ['--c' as string]: leveled ? 'var(--gold)' : 'var(--line)' }}>
-        {leveled ? <div className="d-md gold glow center blink" style={{ marginBottom: 10 }}>LEVEL UP!</div> : null}
-        <div className="row between" style={{ marginBottom: 8 }}>
-          <span className="d-sm gold">LV{r.after.level} <span className="d-xs dim">{levelTitle(r.after.level)}</span></span>
-          <span className="d-xs dim">{r.after.into}/{r.after.need}</span>
-        </div>
-        <Bar value={r.after.into} max={r.after.need} color="var(--gold)" />
+      <div className="list" style={{ marginTop: 18 }}>
+        {rows.map(([k, v]) => (
+          <div key={k} className="li">
+            <span className="ink2">{k}</span>
+            <span className="strong">{v}</span>
+          </div>
+        ))}
       </div>
 
       {r.prs.length ? (
-        <>
-          <div className="d-sm" style={{ margin: '24px 4px 10px', color: 'var(--red)' }}>★ CRITICAL HITS ★</div>
-          <div className="col" style={{ gap: 6 }}>
-            {r.prs.map((p) => (
-              <div key={p.lift}>
-                <BossCard s={bossState(p.lift, pb[p.lift], settings.goals[p.lift])} hit={Math.max(1, Math.min(p.to, settings.goals[p.lift]) - Math.min(p.from, settings.goals[p.lift]))} />
-                <div className="dim" style={{ margin: '4px 8px 0' }}>New record: {p.from} → <span className="gold">{p.to}</span></div>
-              </div>
-            ))}
-          </div>
-        </>
-      ) : plan.kind === 'test' && r.session.planIndex === 0 ? (
-        <>
-          <div className="d-sm dim" style={{ margin: '24px 4px 10px' }}>BOSSES REVEALED</div>
-          <div className="col" style={{ gap: 6 }}>
-            {(['pull', 'dip', 'push'] as const).map((l) => (
-              <BossCard key={l} s={bossState(l, pb[l], settings.goals[l])} />
-            ))}
-          </div>
-        </>
+        <section className="section">
+          <SectionHead title={r.prs.length > 1 ? 'New records' : 'New record'} right={<span className="small strong accent">Best clean set</span>} />
+          {r.prs.map((p) => (
+            <Scoreline key={p.lift} lift={p.lift} best={p.to} goal={settings.goals[p.lift]} from={p.from} note={`Up from ${p.from} · ${Math.max(0, settings.goals[p.lift] - p.to)} to go`} />
+          ))}
+        </section>
       ) : null}
 
-      {r.newBadges.length ? (
-        <>
-          <div className="d-sm gold" style={{ margin: '24px 4px 10px' }}>BADGES UNLOCKED</div>
-          <div className="col" style={{ gap: 6 }}>
-            {r.newBadges.map((id) => {
-              const b = BADGES.find((x) => x.id === id)!
-              return (
-                <div key={id} className="frame pad row pop" style={{ gap: 14, ['--c' as string]: 'var(--gold)' }}>
-                  <Icon name={b.icon} size={32} color="var(--gold)" />
-                  <div>
-                    <div className="d-sm gold">{b.name}</div>
-                    <div className="dim">{b.desc}</div>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </>
+      {isTest ? (
+        <section className="section">
+          <SectionHead title={r.session.planIndex === 0 ? 'Your starting point' : 'New targets'} />
+          <p className="small ink2" style={{ marginBottom: 8 }}>
+            Every session from here is built from these tested maxes.
+          </p>
+          {LIFTS.map((l) => (
+            <div key={l} className="li" style={{ borderTop: '1px solid var(--hair)' }}>
+              <span className="display" style={{ fontSize: '1.8rem' }}>{LIFT_NAME[l]}</span>
+              <span className="row base" style={{ gap: 4 }}>
+                <span className="num d-lg">{tm[l]}</span>
+                <span className="num d-sm muted">/{settings.goals[l]}</span>
+              </span>
+            </div>
+          ))}
+        </section>
+      ) : !r.prs.length ? (
+        <section className="section">
+          <SectionHead title="Where you stand" />
+          {LIFTS.map((l) => (
+            <Scoreline key={l} lift={l} best={pb[l]} goal={settings.goals[l]} size="lg" />
+          ))}
+        </section>
       ) : null}
 
-      <button className="btn block big" style={{ marginTop: 28 }} onClick={onDone}>
-        CONTINUE ▶
+      <button className="btn block big" style={{ marginTop: 30 }} onClick={onDone}>
+        Done
       </button>
-    </div>
-  )
-}
-
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div>
-      <div className="num" style={{ fontSize: 16 }}>{value}</div>
-      <div className="d-xs mute" style={{ marginTop: 6, fontSize: 7 }}>{label}</div>
     </div>
   )
 }

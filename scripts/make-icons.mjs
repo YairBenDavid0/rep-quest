@@ -1,40 +1,18 @@
-// Generates the app icons (pixel-art Iron Golem) as PNGs with no dependencies.
+// Generates the app icons as PNGs with no dependencies: three ink bars at
+// 15:20:25 on white newsprint, standing on a cobalt baseline.
 import { writeFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
 
-const ART = [
-  '................',
-  '.....######.....',
-  '....#s####s#....',
-  '....#cc##cc#....',
-  '....########....',
-  '.....#dddd#.....',
-  '..####ssss####..',
-  '.#####s##s#####.',
-  '.###.######.###.',
-  '.##s.##ss##.s##.',
-  '.##..######..##.',
-  '.gg..#s##s#..gg.',
-  '.....##..##.....',
-  '.....##..##.....',
-  '....s##..##s....',
-  '....###..###....',
-]
-const C = {
-  bg: [11, 11, 30], '#': [61, 242, 255], s: [34, 133, 140], c: [246, 241, 216], d: [11, 11, 30], g: [255, 210, 63],
-  frame: [255, 210, 63], floor: [52, 52, 138],
-}
+const PAPER = [251, 251, 249]
+const INK = [11, 11, 11]
+const ACCENT = [22, 56, 212]
 
-function grid(withFrame) {
+function grid() {
   const N = 32
-  const g = Array.from({ length: N }, () => Array(N).fill(C.bg))
-  if (withFrame)
-    for (let i = 2; i < N - 2; i++) {
-      for (const [x, y] of [[i, 1], [i, N - 2], [1, i], [N - 2, i]]) g[y][x] = C.frame
-    }
-  // floor line
-  for (let x = 6; x < 26; x++) g[25][x] = C.floor
-  ART.forEach((row, y) => [...row].forEach((ch, x) => { if (C[ch]) g[y + 9][x + 8] = C[ch] }))
+  const g = Array.from({ length: N }, () => Array(N).fill(PAPER))
+  const bars = [[8, 12], [14, 16], [20, 20]] // x start, height (15:20:25)
+  for (const [x0, h] of bars) for (let x = x0; x < x0 + 4; x++) for (let y = 25 - h; y < 25; y++) g[y][x] = INK
+  for (let x = 7; x < 25; x++) for (let y = 25; y < 27; y++) g[y][x] = ACCENT
   return g
 }
 
@@ -49,8 +27,8 @@ function png(size, g) {
       raw[o] = p[0]; raw[o + 1] = p[1]; raw[o + 2] = p[2]
     }
   }
-  const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0 })
-  const crc = (b) => { let c = 0xffffffff; for (const x of b) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0 }
+  const table = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0 })
+  const crc = (b) => { let c = 0xffffffff; for (const x of b) c = table[(c ^ x) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0 }
   const chunk = (type, data) => {
     const len = Buffer.alloc(4); len.writeUInt32BE(data.length)
     const td = Buffer.concat([Buffer.from(type), data])
@@ -62,15 +40,11 @@ function png(size, g) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))])
 }
 
-const framed = grid(true)
-writeFileSync('public/icon-192.png', png(192, framed))
-writeFileSync('public/icon-512.png', png(512, framed))
-writeFileSync('public/apple-touch-icon.png', png(192, framed))
-writeFileSync('public/icon-maskable-512.png', png(512, grid(false)))
-
-// SVG favicon
-const g = framed
-let rects = ''
-g.forEach((row, y) => row.forEach((p, x) => { if (p !== C.bg) rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="rgb(${p.join(',')})"/>` }))
-writeFileSync('public/icon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges"><rect width="32" height="32" fill="rgb(11,11,30)"/>${rects}</svg>`)
+const g = grid()
+writeFileSync('public/icon-192.png', png(192, g))
+writeFileSync('public/icon-512.png', png(512, g))
+writeFileSync('public/apple-touch-icon.png', png(192, g))
+writeFileSync('public/icon-maskable-512.png', png(512, g))
+const rgb = (p) => `rgb(${p.join(',')})`
+writeFileSync('public/icon.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges"><rect width="32" height="32" fill="${rgb(PAPER)}"/><rect x="8" y="13" width="4" height="12" fill="${rgb(INK)}"/><rect x="14" y="9" width="4" height="16" fill="${rgb(INK)}"/><rect x="20" y="5" width="4" height="20" fill="${rgb(INK)}"/><rect x="7" y="25" width="18" height="2" fill="${rgb(ACCENT)}"/></svg>`)
 console.log('icons written')

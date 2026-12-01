@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type LoggedSet, type Session } from '../db/types'
 import { PLAN } from './plan'
 import { buildSets, nextIndex, personalBest, progressionSteps, trainingMax, weightFor } from './progression'
-import { bossState, prTimeline, totalXp } from '../game/bosses'
-import { levelFromXp } from '../game/xp'
-import { weeklyStreak } from '../game/badges'
+import { prTimeline, weeklyStreak } from '../game/records'
 
 const DAY = 86_400_000
 let t0 = new Date(2026, 0, 5).getTime() // a Monday
@@ -23,7 +21,7 @@ describe('plan', () => {
     expect(PLAN).toHaveLength(37)
     expect(PLAN[0].kind).toBe('test')
     expect(PLAN.filter((p) => p.kind === 'test')).toHaveLength(4)
-    expect(PLAN.at(-1)!.title).toBe('FINAL BOSS')
+    expect(PLAN.at(-1)!.title).toBe('Final test')
   })
   it('every session builds sets with known exercises', () => {
     for (const p of PLAN) {
@@ -80,7 +78,7 @@ describe('auto-progression', () => {
   })
 })
 
-describe('bosses, PRs, xp', () => {
+describe('records and streak', () => {
   it('baseline is not a PR, later improvements are', () => {
     const a = test(8, 12, 18)
     const b = session(1, [set('pullup', 9), set('dip', 12, { form: 'sloppy' })])
@@ -88,15 +86,6 @@ describe('bosses, PRs, xp', () => {
     expect(tl.get(a.id)).toEqual([])
     expect(tl.get(b.id)).toEqual([{ lift: 'pull', from: 8, to: 9 }])
     expect(personalBest([a, b])).toEqual({ pull: 9, dip: 12, push: 18 })
-  })
-  it('boss hp is reps missing to goal', () => {
-    expect(bossState('pull', 9, 15).hp).toBe(6)
-    expect(bossState('pull', 16, 15)).toMatchObject({ hp: 0, defeated: true })
-  })
-  it('levels from xp', () => {
-    expect(levelFromXp(0).level).toBe(1)
-    expect(levelFromXp(300).level).toBe(2)
-    expect(totalXp([test(8, 12, 18)])).toBe(200 + (8 + 12 + 18) * 10)
   })
   it('next index and weekly streak', () => {
     expect(nextIndex([])).toBe(0)

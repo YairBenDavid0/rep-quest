@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T00:00:00Z",
+  "title": "Design System: Rep Quest",
+  "extensions": {
+    "colorMeta": {
+      "ink": { "role": "primary", "displayName": "Ink", "canonical": "#0b0b0b" },
+      "cobalt": { "role": "secondary", "displayName": "Cobalt", "canonical": "#1638d4" },
+      "newsprint": { "role": "neutral", "displayName": "Newsprint", "canonical": "#fbfbf9" }
+    },
+    "typographyMeta": {
+      "numeral-xxl": { "displayName": "Scoreline numeral", "purpose": "Best set, target reps, timers." },
+      "headline": { "displayName": "Headline", "purpose": "Screen titles and exercise names." }
+    },
+    "shadows": [],
+    "motion": [
+      { "name": "ease-out-expo", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Entrances, toast, sheet, toggles." },
+      { "name": "toast-in", "value": "380ms", "purpose": "Record toast slides down from the top." }
+    ],
+    "breakpoints": [{ "name": "narrow", "value": "360px", "purpose": "Numerals step down one size." }],
+    "rules": [
+      "Cobalt means now or record; everything else is ink.",
+      "Structure is drawn with rules, not boxed in cards.",
+      "The number that matters is the largest element on screen."
+    ]
+  }
+}

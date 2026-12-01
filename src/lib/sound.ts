@@ -1,4 +1,4 @@
-/** Tiny chiptune synth: square/triangle blips, no audio files. */
+/** Small synthesized cues (no audio files): short sine/triangle tones. */
 let ctx: AudioContext | null = null
 let enabled = true
 
@@ -15,17 +15,19 @@ export function unlockAudio() {
   if (ctx?.state === 'suspended') ctx.resume()
 }
 
-function tone(freq: number, start: number, dur: number, type: OscillatorType = 'square', vol = 0.08) {
+function tone(freq: number, start: number, dur: number, type: OscillatorType = 'sine', vol = 0.12) {
   if (!ctx) return
   const o = ctx.createOscillator()
   const g = ctx.createGain()
+  const t = ctx.currentTime + start
   o.type = type
-  o.frequency.setValueAtTime(freq, ctx.currentTime + start)
-  g.gain.setValueAtTime(vol, ctx.currentTime + start)
-  g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + dur)
+  o.frequency.setValueAtTime(freq, t)
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.01)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur)
   o.connect(g).connect(ctx.destination)
-  o.start(ctx.currentTime + start)
-  o.stop(ctx.currentTime + start + dur + 0.02)
+  o.start(t)
+  o.stop(t + dur + 0.02)
 }
 
 function play(notes: [number, number, number, OscillatorType?][]) {
@@ -35,15 +37,11 @@ function play(notes: [number, number, number, OscillatorType?][]) {
 }
 
 export const sfx = {
-  tap: () => play([[880, 0, 0.04]]),
-  tick: () => play([[1320, 0, 0.03, 'triangle']]),
-  setDone: () => play([[523, 0, 0.07], [784, 0.07, 0.1]]),
-  countdown: () => play([[660, 0, 0.08]]),
-  go: () => play([[988, 0, 0.12], [1319, 0.12, 0.25]]),
-  tempoDown: () => play([[330, 0, 0.05, 'triangle']]),
-  tempoUp: () => play([[990, 0, 0.06, 'triangle']]),
-  hit: () => play([[196, 0, 0.06], [147, 0.06, 0.12]]),
-  pr: () => play([[523, 0, 0.08], [659, 0.08, 0.08], [784, 0.16, 0.08], [1047, 0.24, 0.3]]),
-  levelUp: () => play([[392, 0, 0.1], [523, 0.1, 0.1], [659, 0.2, 0.1], [784, 0.3, 0.1], [1047, 0.4, 0.4]]),
-  victory: () => play([[523, 0, 0.12], [523, 0.14, 0.12], [523, 0.28, 0.12], [698, 0.42, 0.5], [880, 0.95, 0.6]]),
+  tap: () => play([[1200, 0, 0.03, 'triangle']]),
+  setDone: () => play([[660, 0, 0.09], [990, 0.08, 0.14]]),
+  countdown: () => play([[880, 0, 0.12]]),
+  go: () => play([[1320, 0, 0.35]]),
+  tempoDown: () => play([[440, 0, 0.06, 'triangle']]),
+  tempoUp: () => play([[880, 0, 0.07, 'triangle']]),
+  record: () => play([[660, 0, 0.12], [880, 0.12, 0.12], [1320, 0.24, 0.4]]),
 }

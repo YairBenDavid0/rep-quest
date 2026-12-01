@@ -15,9 +15,9 @@ export default defineConfig({
       manifest: {
         name: 'REP QUEST',
         short_name: 'REP QUEST',
-        description: 'Defeat the bosses: 15 pull-ups, 20 dips, 25 push-ups.',
-        theme_color: '#0b0b1e',
-        background_color: '#0b0b1e',
+        description: 'A 12-week plan to 15 pull-ups, 20 dips and 25 push-ups, clean form only.',
+        theme_color: '#fbfbf9',
+        background_color: '#fbfbf9',
         display: 'standalone',
         orientation: 'portrait',
         start_url: base,

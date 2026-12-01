@@ -36,7 +36,6 @@ export interface Settings {
   units: 'kg' | 'lb'
   sound: boolean
   vibrate: boolean
-  scanlines: boolean
   restScale: number
   goals: Record<Lift, number>
   /** Exercise swaps chosen in the Plan screen: from id -> to id. */
@@ -47,7 +46,6 @@ export const DEFAULT_SETTINGS: Settings = {
   units: 'kg',
   sound: true,
   vibrate: true,
-  scanlines: true,
   restScale: 1,
   goals: { pull: 15, dip: 20, push: 25 },
   swaps: {},

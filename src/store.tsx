@@ -3,19 +3,13 @@ import * as db from './db/db'
 import { DEFAULT_SETTINGS, type Draft, type Session, type Settings } from './db/types'
 import { PLAN } from './program/plan'
 import { buildSets } from './program/progression'
-import { prsFor, totalXp, type PrEvent } from './game/bosses'
-import { levelFromXp, sessionXp, type LevelInfo } from './game/xp'
-import { earnedBadges } from './game/badges'
+import { prsFor, type PrEvent } from './game/records'
 import { setSoundEnabled } from './lib/sound'
 import { setVibrateEnabled } from './lib/device'
 
 export interface FinishResult {
   session: Session
   prs: PrEvent[]
-  xp: number
-  before: LevelInfo
-  after: LevelInfo
-  newBadges: string[]
 }
 
 interface Store {
@@ -56,8 +50,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setSoundEnabled(settings.sound)
     setVibrateEnabled(settings.vibrate)
-    document.documentElement.classList.toggle('no-scanlines', !settings.scanlines)
-  }, [settings.sound, settings.vibrate, settings.scanlines])
+  }, [settings.sound, settings.vibrate])
 
   const startSession = useCallback(
     (planIndex: number) => {
@@ -99,24 +92,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       sets: draft.logged,
     }
     const prs = prsFor(sessions, session)
-    const before = levelFromXp(totalXp(sessions))
-    const next = [...sessions, session]
-    const after = levelFromXp(totalXp(next))
-    const had = earnedBadges({ sessions, settings })
-    const now = earnedBadges({ sessions: next, settings })
-    setSessions(next)
+    setSessions([...sessions, session])
     setDraft(null)
     db.putSession(session)
     db.saveDraft(null)
-    return {
-      session,
-      prs,
-      xp: sessionXp(session, prs.length),
-      before,
-      after,
-      newBadges: [...now].filter((b) => !had.has(b)),
-    }
-  }, [draft, sessions, settings, abandonDraft])
+    return { session, prs }
+  }, [draft, sessions, abandonDraft])
 
   const updateSettings = useCallback((p: Partial<Settings>) => {
     setSettings((s) => {

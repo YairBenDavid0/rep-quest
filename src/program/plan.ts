@@ -46,10 +46,10 @@ export interface PlanSession {
 }
 
 export const PHASES: { phase: Phase; name: string; weeks: string; blurb: string }[] = [
-  { phase: 0, name: 'WORLD 0 · BASELINE', weeks: 'Day 1', blurb: 'Test your max clean reps. Sets every target.' },
-  { phase: 1, name: 'WORLD 1 · VOLUME', weeks: 'Weeks 1–4', blurb: 'Lots of submax clean reps, negatives, band top-ups.' },
-  { phase: 2, name: 'WORLD 2 · STRENGTH', weeks: 'Weeks 5–8', blurb: 'Weighted pull-ups and dips. Bodyweight feels lighter.' },
-  { phase: 3, name: 'WORLD 3 · ENDURANCE', weeks: 'Weeks 9–12', blurb: 'Ladders, EMOMs, circuits. Then the final boss.' },
+  { phase: 0, name: 'Baseline', weeks: 'Day 1', blurb: 'Max clean reps of each. Every target is built from these.' },
+  { phase: 1, name: 'Volume', weeks: 'Weeks 1–4', blurb: 'Lots of submax clean reps, slow negatives, band top-ups.' },
+  { phase: 2, name: 'Strength', weeks: 'Weeks 5–8', blurb: 'Weighted pull-ups and dips, so bodyweight feels lighter.' },
+  { phase: 3, name: 'Endurance', weeks: 'Weeks 9–12', blurb: 'Ladders, EMOMs and circuits, then the final test.' },
 ]
 
 const pct = (p: number): Target => ({ t: 'pct', pct: p })
@@ -61,9 +61,9 @@ function testItems(): Item[] {
   return [
     { ex: 'scap_pull', sets: 1, target: reps(8), rest: 60, label: 'Warm-up' },
     { ex: 'pushup', sets: 1, target: pct(0.4), rest: 90, label: 'Warm-up' },
-    { ex: 'pullup', sets: 1, target: MAX, rest: 300, label: 'BOSS · max clean reps' },
-    { ex: 'dip', sets: 1, target: MAX, rest: 300, label: 'BOSS · max clean reps' },
-    { ex: 'pushup', sets: 1, target: MAX, rest: 0, label: 'BOSS · max clean reps' },
+    { ex: 'pullup', sets: 1, target: MAX, rest: 300, label: 'Max test' },
+    { ex: 'dip', sets: 1, target: MAX, rest: 300, label: 'Max test' },
+    { ex: 'pushup', sets: 1, target: MAX, rest: 0, label: 'Max test' },
   ]
 }
 
@@ -149,7 +149,7 @@ function phase3(day: Day, w: number): Item[] {
     return [
       { ex: 'pullup', sets: 1, target: { t: 'ladder', topPct: 0.45 + k * 0.05 }, rounds: 2, rest: 30, label: 'Ladder' },
       { ex: 'w_pullup', sets: 3, target: { t: 'weighted', reps: 4 }, rest: 150 },
-      { ex: 'pullup', sets: 1, target: MAX, rest: 90, label: 'Finisher · max clean' },
+      { ex: 'pullup', sets: 1, target: MAX, rest: 90, label: 'Finisher' },
       { ex: 'dead_hang', sets: 1, target: sec(60), rest: 60 },
     ]
   if (day === 'B')
@@ -157,7 +157,7 @@ function phase3(day: Day, w: number): Item[] {
       { ex: 'dip', sets: 8 + k, target: pct(0.45), rest: 45, label: 'EMOM' },
       { ex: 'pushup', sets: 4, target: pct(0.8 + k * 0.03), rest: 60 },
       { ex: 'w_dip', sets: 3, target: { t: 'weighted', reps: 5 }, rest: 150 },
-      { ex: 'pushup', sets: 1, target: MAX, rest: 60, label: 'Finisher · max clean' },
+      { ex: 'pushup', sets: 1, target: MAX, rest: 60, label: 'Finisher' },
     ]
   return [
     {
@@ -170,7 +170,7 @@ function phase3(day: Day, w: number): Item[] {
       rest: 45,
       label: 'Circuit',
     },
-    { ex: 'dip', sets: 1, target: MAX, rest: 90, label: 'Finisher · max clean' },
+    { ex: 'dip', sets: 1, target: MAX, rest: 90, label: 'Finisher' },
     { ex: 'l_sit', sets: 2, target: sec(20), rest: 45 },
   ]
 }
@@ -182,13 +182,13 @@ function phaseOf(week: number): Phase {
   return 3
 }
 
-const DAY_TITLES: Record<Day, string> = { A: 'PULL DAY', B: 'PUSH + DIP DAY', C: 'MIXED DAY' }
+const DAY_TITLES: Record<Day, string> = { A: 'Pull day', B: 'Push and dip day', C: 'Mixed day' }
 
 function buildPlan(): PlanSession[] {
   const out: PlanSession[] = [
     {
       index: 0, week: 0, day: 'T', phase: 0, kind: 'test',
-      title: 'BASELINE TEST', subtitle: 'Meet the bosses', items: testItems(),
+      title: 'Baseline test', subtitle: 'Find your starting numbers', items: testItems(),
     },
   ]
   for (let week = 1; week <= 12; week++) {
@@ -199,14 +199,14 @@ function buildPlan(): PlanSession[] {
       if (isCheckpoint && day === 'C') {
         out.push({
           index, week, day: 'T', phase, kind: 'test',
-          title: week === 12 ? 'FINAL BOSS' : `BOSS FIGHT ${week / 4}`,
-          subtitle: week === 12 ? 'Defeat all three' : 'Test day · new targets',
+          title: week === 12 ? 'Final test' : `Re-test ${week / 4}`,
+          subtitle: week === 12 ? 'All three, for the record' : 'New max, new targets',
           items: testItems(),
         })
       } else if (isCheckpoint) {
         out.push({
           index, week, day, phase, kind: 'deload',
-          title: week === 12 ? 'TAPER' : 'DELOAD',
+          title: week === 12 ? 'Taper' : 'Deload',
           subtitle: 'Light day, stay fresh',
           items: deloadItems(day),
         })
